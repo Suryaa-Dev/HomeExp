@@ -5,8 +5,9 @@ function Add() {
   const [date, setDate] = useState("");
   const [amount, setAmount] = useState("");
   const [title, setTitle] = useState("");
-  const [categories, setCategories] = useState([]); // ARRAY now
-  const [customCategory, setCustomCategory] = useState("");
+  const [categories, setCategories] = useState([]);
+  const [customCategories, setCustomCategories] = useState([]);
+  const [customInput, setCustomInput] = useState("");
   const [paidTo, setPaidTo] = useState("");
   const [vendors, setVendors] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -26,15 +27,9 @@ function Add() {
   }, []);
 
   const fetchVendors = async () => {
-    const { data } = await supabase
-      .from("expenses")
-      .select("paid_to");
-
+    const { data } = await supabase.from("expenses").select("paid_to");
     if (!data) return;
-
-    const unique = [
-      ...new Set(data.map((d) => d.paid_to).filter(Boolean)),
-    ];
+    const unique = [...new Set(data.map((d) => d.paid_to).filter(Boolean))];
     setVendors(unique);
   };
 
@@ -44,7 +39,7 @@ function Add() {
     if (isSelected) {
       setCategories((prev) => prev.filter((c) => c !== cat));
     } else {
-      if (categories.length >= 3) {
+      if (categories.length + customCategories.length >= 3) {
         alert("Maximum 3 categories allowed");
         return;
       }
@@ -52,24 +47,27 @@ function Add() {
     }
   };
 
+  const addCustomCategory = () => {
+    if (!customInput.trim()) return;
+
+    if (categories.length + customCategories.length >= 3) {
+      alert("Maximum 3 categories allowed");
+      return;
+    }
+
+    setCustomCategories((prev) => [...prev, customInput.trim()]);
+    setCustomInput("");
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const finalCategories =
-      categories.includes("Other") && customCategory.trim()
-        ? [
-            ...categories.filter((c) => c !== "Other"),
-            customCategory.trim(),
-          ]
-        : categories;
+    const finalCategories = [
+      ...categories.filter((c) => c !== "Other"),
+      ...customCategories,
+    ];
 
-    if (
-      !date ||
-      !amount ||
-      !title ||
-      finalCategories.length === 0 ||
-      !paidTo
-    ) {
+    if (!date || !amount || !title || !paidTo || finalCategories.length === 0) {
       alert("Please fill all required fields.");
       return;
     }
@@ -81,22 +79,16 @@ function Add() {
     if (image) {
       const fileExt = image.name.split(".").pop();
       const fileName = `${Date.now()}.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
+      const { error } = await supabase.storage
         .from("bills")
         .upload(fileName, image);
 
-      if (uploadError) {
-        alert("Image upload failed");
-        setLoading(false);
-        return;
+      if (!error) {
+        const { data } = supabase.storage
+          .from("bills")
+          .getPublicUrl(fileName);
+        imageUrl = data.publicUrl;
       }
-
-      const { data } = supabase.storage
-        .from("bills")
-        .getPublicUrl(fileName);
-
-      imageUrl = data.publicUrl;
     }
 
     const { error } = await supabase.from("expenses").insert([
@@ -104,7 +96,7 @@ function Add() {
         date,
         amount: Number(amount),
         title,
-        category: finalCategories, // ARRAY INSERT
+        category: finalCategories,
         paid_to: paidTo,
         image_url: imageUrl,
       },
@@ -112,17 +104,15 @@ function Add() {
 
     setLoading(false);
 
-    if (error) {
-      alert("Error saving expense");
-    } else {
-      alert("Expense Saved Successfully");
+    if (!error) {
       setDate("");
       setAmount("");
       setTitle("");
       setCategories([]);
-      setCustomCategory("");
+      setCustomCategories([]);
       setPaidTo("");
       setImage(null);
+      alert("Expense Saved");
     }
   };
 
@@ -131,7 +121,7 @@ function Add() {
 
       <div>
         <h1 className="text-2xl font-semibold text-slate-800">
-          New Expense
+          Add Expense
         </h1>
         <p className="text-sm text-slate-500">
           Record construction payment
@@ -140,38 +130,40 @@ function Add() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
 
-        {/* Date + Amount */}
-        <div className="grid grid-cols-2 gap-4">
+        {/* Basic Info Card */}
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+
           <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="border-b border-gray-300 focus:border-[#5B23FF] focus:outline-none py-2 text-sm"
+            type="text"
+            placeholder="Expense Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full text-lg font-medium focus:outline-none border-b border-gray-200 pb-2 focus:border-[#5B23FF]"
           />
 
-          <div className="flex items-center border-b border-gray-300 focus-within:border-[#5B23FF]">
-            <span className="text-slate-400 mr-1">₹</span>
+          <div className="grid grid-cols-2 gap-4">
             <input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Amount"
-              className="w-full py-2 text-sm focus:outline-none bg-transparent"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-[#5B23FF] outline-none"
             />
+
+            <div className="flex items-center border border-gray-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-[#5B23FF]">
+              <span className="text-slate-400 mr-2">₹</span>
+              <input
+                type="number"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="Amount"
+                className="w-full py-2 text-sm focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Title */}
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Expense Title"
-          className="w-full border-b border-gray-300 focus:border-[#5B23FF] focus:outline-none py-2 text-sm"
-        />
-
-        {/* Paid To */}
-        <div className="relative">
+        {/* Vendor */}
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
           <input
             type="text"
             value={paidTo}
@@ -179,44 +171,21 @@ function Add() {
               setPaidTo(e.target.value);
               setShowSuggestions(true);
             }}
-            onFocus={() => setShowSuggestions(true)}
-            onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-            placeholder="Paid To (Vendor / Contractor)"
-            className="w-full border-b border-gray-300 focus:border-[#5B23FF] focus:outline-none py-2 text-sm"
+            placeholder="Paid To (Vendor)"
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-[#5B23FF] outline-none"
           />
-
-          {showSuggestions && paidTo && (
-            <div className="absolute w-full bg-white border border-gray-200 rounded-lg mt-1 shadow-md z-10 max-h-40 overflow-y-auto">
-              {vendors
-                .filter((v) =>
-                  v.toLowerCase().includes(paidTo.toLowerCase())
-                )
-                .map((vendor, index) => (
-                  <div
-                    key={index}
-                    onClick={() => {
-                      setPaidTo(vendor);
-                      setShowSuggestions(false);
-                    }}
-                    className="px-3 py-2 text-sm hover:bg-gray-100 cursor-pointer"
-                  >
-                    {vendor}
-                  </div>
-                ))}
-            </div>
-          )}
         </div>
 
-        {/* Multi Category Pills */}
-        <div>
-          <p className="text-sm text-slate-600 mb-3">
+        {/* Categories */}
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+
+          <p className="text-sm font-medium text-slate-700">
             Categories (Max 3)
           </p>
 
           <div className="flex flex-wrap gap-2">
             {categoryOptions.map((cat) => {
               const isSelected = categories.includes(cat);
-
               return (
                 <button
                   key={cat}
@@ -233,25 +202,48 @@ function Add() {
               );
             })}
           </div>
+
+          {categories.includes("Other") && (
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={customInput}
+                onChange={(e) => setCustomInput(e.target.value)}
+                placeholder="Add custom category"
+                className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-[#5B23FF]"
+              />
+              <button
+                type="button"
+                onClick={addCustomCategory}
+                className="bg-[#5B23FF] text-white px-4 rounded-xl text-sm"
+              >
+                Add
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {customCategories.map((cat, i) => (
+              <span
+                key={i}
+                className="bg-[#F3F0FF] text-[#5B23FF] px-3 py-1 rounded-full text-xs"
+              >
+                {cat}
+              </span>
+            ))}
+          </div>
+
         </div>
 
-        {/* Custom Category for Other */}
-        {categories.includes("Other") && (
-          <input
-            type="text"
-            value={customCategory}
-            onChange={(e) => setCustomCategory(e.target.value)}
-            placeholder="Custom Category"
-            className="w-full border-b border-gray-300 focus:border-[#5B23FF] focus:outline-none py-2 text-sm"
-          />
-        )}
-
         {/* File */}
-        <input
-          type="file"
-          onChange={(e) => setImage(e.target.files[0])}
-          className="text-xs"
-        />
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+          <input
+            type="file"
+            onChange={(e) => setImage(e.target.files[0])}
+            className="text-sm"
+          />
+        </div>
+
       </form>
 
       {/* Floating Save */}
@@ -259,7 +251,7 @@ function Add() {
         <button
           onClick={handleSubmit}
           disabled={loading}
-          className="w-full max-w-md bg-[#5B23FF] hover:bg-[#4B1EDB] text-white py-3 rounded-2xl shadow-lg font-medium disabled:opacity-60"
+          className="w-full max-w-md bg-[#5B23FF] hover:bg-[#4B1EDB] text-white py-3 rounded-2xl shadow-lg font-medium"
         >
           {loading ? "Saving..." : "Save Expense"}
         </button>
