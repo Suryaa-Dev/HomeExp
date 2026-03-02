@@ -10,29 +10,51 @@ function Add() {
   const [customInput, setCustomInput] = useState("");
   const [paidTo, setPaidTo] = useState("");
   const [vendors, setVendors] = useState([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [availableCategories, setAvailableCategories] = useState([]);
   const [image, setImage] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const categoryOptions = [
-    "Material",
-    "Labour",
-    "Transport",
-    "Interior",
-    "Other",
-  ];
-
   useEffect(() => {
     fetchVendors();
+    fetchCategories();
   }, []);
 
+  // 🔹 Fetch vendors
   const fetchVendors = async () => {
     const { data } = await supabase.from("expenses").select("paid_to");
     if (!data) return;
+
     const unique = [...new Set(data.map((d) => d.paid_to).filter(Boolean))];
     setVendors(unique);
   };
 
+  // 🔹 Fetch categories from Supabase (array column)
+  const fetchCategories = async () => {
+    const { data } = await supabase
+      .from("expenses")
+      .select("category");
+
+    if (!data) return;
+
+    const flattened = data.flatMap((item) => item.category || []);
+    const unique = [...new Set(flattened)];
+
+    // Default fallback if no categories exist
+    if (unique.length === 0) {
+      setAvailableCategories([
+        "Material",
+        "Labour",
+        "Transport",
+        "Interior",
+      ]);
+    } else {
+      setAvailableCategories(unique);
+    }
+  };
+
+  const categoryOptions = [...availableCategories, "Other"];
+
+  // 🔹 Toggle category
   const toggleCategory = (cat) => {
     const isSelected = categories.includes(cat);
 
@@ -47,6 +69,7 @@ function Add() {
     }
   };
 
+  // 🔹 Add custom category
   const addCustomCategory = () => {
     if (!customInput.trim()) return;
 
@@ -55,7 +78,14 @@ function Add() {
       return;
     }
 
-    setCustomCategories((prev) => [...prev, customInput.trim()]);
+    const newCategory = customInput.trim();
+
+    if (availableCategories.includes(newCategory)) {
+      alert("Category already exists");
+      return;
+    }
+
+    setCustomCategories((prev) => [...prev, newCategory]);
     setCustomInput("");
   };
 
@@ -79,6 +109,7 @@ function Add() {
     if (image) {
       const fileExt = image.name.split(".").pop();
       const fileName = `${Date.now()}.${fileExt}`;
+
       const { error } = await supabase.storage
         .from("bills")
         .upload(fileName, image);
@@ -112,7 +143,13 @@ function Add() {
       setCustomCategories([]);
       setPaidTo("");
       setImage(null);
+
+      // 🔥 Refresh categories instantly
+      await fetchCategories();
+
       alert("Expense Saved");
+    } else {
+      alert("Error saving expense");
     }
   };
 
@@ -130,7 +167,7 @@ function Add() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
 
-        {/* Basic Info Card */}
+        {/* Basic Info */}
         <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
 
           <input
@@ -146,7 +183,7 @@ function Add() {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-[#5B23FF] outline-none"
+              className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-[#5B23FF]"
             />
 
             <div className="flex items-center border border-gray-200 rounded-xl px-3 focus-within:ring-2 focus-within:ring-[#5B23FF]">
@@ -167,12 +204,9 @@ function Add() {
           <input
             type="text"
             value={paidTo}
-            onChange={(e) => {
-              setPaidTo(e.target.value);
-              setShowSuggestions(true);
-            }}
+            onChange={(e) => setPaidTo(e.target.value)}
             placeholder="Paid To (Vendor)"
-            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-[#5B23FF] outline-none"
+            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-[#5B23FF]"
           />
         </div>
 
@@ -233,15 +267,6 @@ function Add() {
             ))}
           </div>
 
-        </div>
-
-        {/* File */}
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <input
-            type="file"
-            onChange={(e) => setImage(e.target.files[0])}
-            className="text-sm"
-          />
         </div>
 
       </form>
