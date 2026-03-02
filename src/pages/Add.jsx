@@ -19,7 +19,7 @@ function Add() {
     fetchCategories();
   }, []);
 
-  // 🔹 Fetch vendors
+  // Fetch Vendors
   const fetchVendors = async () => {
     const { data } = await supabase.from("expenses").select("paid_to");
     if (!data) return;
@@ -28,18 +28,14 @@ function Add() {
     setVendors(unique);
   };
 
-  // 🔹 Fetch categories from Supabase (array column)
+  // Fetch Categories (array column)
   const fetchCategories = async () => {
-    const { data } = await supabase
-      .from("expenses")
-      .select("category");
-
+    const { data } = await supabase.from("expenses").select("category");
     if (!data) return;
 
     const flattened = data.flatMap((item) => item.category || []);
     const unique = [...new Set(flattened)];
 
-    // Default fallback if no categories exist
     if (unique.length === 0) {
       setAvailableCategories([
         "Material",
@@ -54,7 +50,7 @@ function Add() {
 
   const categoryOptions = [...availableCategories, "Other"];
 
-  // 🔹 Toggle category
+  // Toggle category
   const toggleCategory = (cat) => {
     const isSelected = categories.includes(cat);
 
@@ -69,7 +65,7 @@ function Add() {
     }
   };
 
-  // 🔹 Add custom category
+  // Add custom category
   const addCustomCategory = () => {
     if (!customInput.trim()) return;
 
@@ -141,13 +137,13 @@ function Add() {
       setTitle("");
       setCategories([]);
       setCustomCategories([]);
+      setCustomInput("");
       setPaidTo("");
       setImage(null);
 
-      // 🔥 Refresh categories instantly
       await fetchCategories();
 
-      alert("Expense Saved");
+      alert("Expense Saved Successfully");
     } else {
       alert("Error saving expense");
     }
@@ -266,7 +262,42 @@ function Add() {
               </span>
             ))}
           </div>
+        </div>
 
+        {/* Bill Upload */}
+        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+          <p className="text-sm font-medium text-slate-700">
+            Upload Bill (Optional)
+          </p>
+
+          <label className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-2xl p-6 cursor-pointer hover:border-[#5B23FF] transition">
+            <span className="text-sm text-slate-500">
+              Click to upload bill image
+            </span>
+            <span className="text-xs text-slate-400 mt-1">
+              JPG, PNG supported
+            </span>
+
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setImage(e.target.files[0])}
+              className="hidden"
+            />
+          </label>
+
+          {image && (
+            <div>
+              <p className="text-xs text-slate-500 mb-2">
+                Preview:
+              </p>
+              <img
+                src={URL.createObjectURL(image)}
+                alt="Preview"
+                className="w-full max-h-60 object-cover rounded-xl border border-gray-200"
+              />
+            </div>
+          )}
         </div>
 
       </form>
@@ -276,11 +307,12 @@ function Add() {
         <button
           onClick={handleSubmit}
           disabled={loading}
-          className="w-full max-w-md bg-[#5B23FF] hover:bg-[#4B1EDB] text-white py-3 rounded-2xl shadow-lg font-medium"
+          className="w-full max-w-md bg-[#5B23FF] hover:bg-[#4B1EDB] text-white py-3 rounded-2xl shadow-lg font-medium disabled:opacity-60"
         >
           {loading ? "Saving..." : "Save Expense"}
         </button>
       </div>
+
     </div>
   );
 }
